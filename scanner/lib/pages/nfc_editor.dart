@@ -4,6 +4,7 @@ import 'package:flutter_nfc_kit/flutter_nfc_kit.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../const/api.dart';
+import '../services/nfc_handler.dart';
 import '../widgets/glass.dart';
 
 class NfcEditorPage extends StatefulWidget {
@@ -26,12 +27,29 @@ class _NfcEditorPageState extends State<NfcEditorPage> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    // Listen for NFC tags detected via foreground dispatch
+    NfcHandler.setTagCallback(_onTagDetected);
+  }
+
+  @override
   void dispose() {
+    NfcHandler.clearTagCallback();
     _userIdController.dispose();
     _nameController.dispose();
     _nfcController.dispose();
     _adminController.dispose();
     super.dispose();
+  }
+
+  void _onTagDetected(String tagId) {
+    // Automatically fill NFC ID when tag is detected
+    if (!_loading && _nfcController.text.isEmpty) {
+      setState(() {
+        _nfcController.text = tagId;
+      });
+    }
   }
 
   Future<void> _scanNfc() async {
@@ -110,6 +128,26 @@ class _NfcEditorPageState extends State<NfcEditorPage> {
             padding: EdgeInsets.all(16.w),
             child: Column(
               children: [
+                GlassPanel(
+                  padding: EdgeInsets.all(12.w),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        color: theme.colorScheme.secondary,
+                        size: 18.sp,
+                      ),
+                      SizedBox(width: 10.w),
+                      Expanded(
+                        child: Text(
+                          'Tap the NFC icon next to "NFC Tag ID" to scan. Keep the app open while scanning.',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(height: 14.h),
                 _buildTextField(
                   label: 'User ID',
                   hint: 'u002',

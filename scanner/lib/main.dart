@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'pages/homepage.dart';
+import 'services/nfc_handler.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  NfcHandler.initialize();
   runApp(const ScannerApp());
 }
 
