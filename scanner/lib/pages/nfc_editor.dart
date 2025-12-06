@@ -23,6 +23,7 @@ class _NfcEditorPageState extends State<NfcEditorPage> {
   final TextEditingController _adminController = TextEditingController();
 
   bool _loading = false;
+  bool _isNfcOperationActive = false;
   EnrollResponse? _response;
   String? _error;
 
@@ -35,6 +36,13 @@ class _NfcEditorPageState extends State<NfcEditorPage> {
 
   @override
   void dispose() {
+    // Cancel any active NFC operations
+    if (_isNfcOperationActive) {
+      _isNfcOperationActive = false;
+      try {
+        FlutterNfcKit.finish();
+      } catch (_) {}
+    }
     NfcHandler.clearTagCallback();
     _userIdController.dispose();
     _nameController.dispose();
@@ -45,53 +53,104 @@ class _NfcEditorPageState extends State<NfcEditorPage> {
 
   void _onTagDetected(String tagId) {
     // Automatically fill NFC ID when tag is detected
+    // Normalize: remove spaces and convert to uppercase
     if (!_loading && _nfcController.text.isEmpty) {
       setState(() {
-        _nfcController.text = tagId;
+        _nfcController.text = tagId.replaceAll(' ', '').toUpperCase().trim();
       });
     }
   }
 
   Future<void> _scanNfc() async {
+    if (!mounted) return;
+
     setState(() {
       _error = null;
       _loading = true;
+      _isNfcOperationActive = true;
     });
+
     try {
+      if (!mounted) return;
+
       final tag = await FlutterNfcKit.poll(
         timeout: const Duration(seconds: 20),
       );
-      _nfcController.text = tag.id;
+
+      if (mounted) {
+        // Normalize NFC ID: remove spaces and convert to uppercase
+        _nfcController.text = tag.id.replaceAll(' ', '').toUpperCase().trim();
+      }
     } on PlatformException catch (e) {
-      setState(() => _error = e.message ?? 'NFC unavailable');
+      if (mounted) {
+        String errorMsg = 'NFC unavailable';
+        if (e.code == '408' || e.message?.contains('timeout') == true) {
+          errorMsg =
+              'NFC scan timed out. Please ensure:\n'
+              '1. The NFC tag is near the back of your device\n'
+              '2. NFC is enabled on your device\n'
+              '3. Try tapping the tag again';
+        } else if (e.message != null && e.message!.isNotEmpty) {
+          errorMsg = e.message!;
+        }
+        setState(() => _error = errorMsg);
+      }
     } catch (e) {
-      setState(() => _error = 'NFC read failed: $e');
+      if (mounted) {
+        final errorMsg = e.toString();
+        String displayError;
+        if (errorMsg.contains('timeout')) {
+          displayError = 'NFC scan timed out. Please try again.';
+        } else if (errorMsg.contains('not available')) {
+          displayError =
+              'NFC is not available. Please enable NFC in your device settings.';
+        } else {
+          displayError =
+              'NFC read failed: ${e.toString().replaceAll('Exception: ', '')}';
+        }
+        setState(() => _error = displayError);
+      }
     } finally {
       try {
         await FlutterNfcKit.finish();
       } catch (_) {}
-      setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _isNfcOperationActive = false;
+        });
+      }
     }
   }
 
   Future<void> _enroll() async {
+    if (!mounted) return;
+
     final userId = _userIdController.text.trim();
     final name = _nameController.text.trim();
-    final nfcId = _nfcController.text.trim();
+    // Normalize NFC ID: remove spaces and convert to uppercase
+    final nfcId = _nfcController.text.trim().replaceAll(' ', '').toUpperCase();
     final adminKey = _adminController.text.trim();
 
     if (userId.isEmpty || name.isEmpty || nfcId.isEmpty) {
-      setState(() => _error = 'All fields are required');
+      if (mounted) {
+        setState(() => _error = 'All fields are required');
+      }
       return;
     }
     if (adminKey.isEmpty) {
-      setState(() => _error = 'Admin verification required');
+      if (mounted) {
+        setState(() => _error = 'Admin verification required');
+      }
       return;
     }
+
+    if (!mounted) return;
 
     setState(() {
       _loading = true;
       _error = null;
+      _response = null;
     });
 
     try {
@@ -100,11 +159,46 @@ class _NfcEditorPageState extends State<NfcEditorPage> {
         name: name,
         nfcId: nfcId,
       );
-      setState(() => _response = response);
+
+      if (mounted) {
+        setState(() => _response = response);
+        if (response.success) {
+          // Clear form on success
+          _userIdController.clear();
+          _nameController.clear();
+          _nfcController.clear();
+          _adminController.clear();
+        }
+      }
     } catch (e) {
-      setState(() => _error = 'Enroll failed: $e');
+      if (mounted) {
+        final errorMsg = e.toString();
+        String displayError;
+
+        if (errorMsg.contains('timeout') || errorMsg.contains('408')) {
+          displayError =
+              'Request timed out. Please check your internet connection and try again.';
+        } else if (errorMsg.contains('network') ||
+            errorMsg.contains('connection')) {
+          displayError =
+              'Network error. Please check your internet connection and try again.';
+        } else if (errorMsg.contains('401') ||
+            errorMsg.contains('unauthorized')) {
+          displayError =
+              'Authentication failed. Please check your admin credentials.';
+        } else if (errorMsg.contains('403') || errorMsg.contains('forbidden')) {
+          displayError = 'Access denied. Please check your admin credentials.';
+        } else {
+          displayError =
+              'Enroll failed: ${errorMsg.replaceAll('Exception: ', '')}';
+        }
+
+        setState(() => _error = displayError);
+      }
     } finally {
-      setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 

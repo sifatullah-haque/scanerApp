@@ -49,7 +49,7 @@ class _NfcCheckerPageState extends State<NfcCheckerPage> {
     });
 
     String? tagId = manualId?.trim().isNotEmpty == true
-        ? manualId!.trim()
+        ? manualId!.trim().replaceAll(' ', '').toUpperCase()
         : null;
 
     if (tagId == null) {
@@ -81,7 +81,8 @@ class _NfcCheckerPageState extends State<NfcCheckerPage> {
       final tag = await FlutterNfcKit.poll(
         timeout: const Duration(seconds: 20),
       );
-      return tag.id;
+      // Normalize NFC ID: remove spaces and convert to uppercase
+      return tag.id.replaceAll(' ', '').toUpperCase().trim();
     } on PlatformException catch (e) {
       setState(() => _error = e.message ?? 'NFC not available');
       return null;
