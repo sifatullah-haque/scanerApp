@@ -1,12 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-import 'pages/homepage.dart';
+import 'pages/home_page.dart';
+import 'services/firebase_service.dart';
 import 'services/nfc_handler.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Firebase
+  try {
+    await FirebaseService.initialize();
+    if (FirebaseService.isInitialized) {
+      print('[Main] ✅ Firebase ready - notifications enabled');
+    } else {
+      print('[Main] ⚠️ Firebase not initialized - notifications disabled');
+      print(
+        '[Main] To enable: Add google-services.json (Android) or GoogleService-Info.plist (iOS)',
+      );
+    }
+  } catch (e) {
+    print('[Main] Firebase initialization failed: $e');
+    print('[Main] App will continue without Firebase features');
+  }
+
+  // Initialize NFC Handler
   NfcHandler.initialize();
+
   runApp(const ScannerApp());
 }
 

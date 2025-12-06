@@ -1,8 +1,8 @@
 import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+/// Glass morphism panel widget.
 class GlassPanel extends StatelessWidget {
   const GlassPanel({
     super.key,
@@ -57,6 +57,7 @@ class GlassPanel extends StatelessWidget {
   }
 }
 
+/// Glass morphism button widget.
 class GlassButton extends StatelessWidget {
   const GlassButton({
     super.key,

@@ -1,7 +1,10 @@
 import 'package:flutter/services.dart';
 
+/// Handler for NFC tag detection via method channel.
 class NfcHandler {
-  static const MethodChannel _channel = MethodChannel('com.example.scanner/nfc');
+  static const MethodChannel _channel = MethodChannel(
+    'com.example.scanner/nfc',
+  );
   static Function(String)? onTagDetected;
 
   static void initialize() {
@@ -23,4 +26,3 @@ class NfcHandler {
     onTagDetected = null;
   }
 }
-
